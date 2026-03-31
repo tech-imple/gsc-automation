@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GSC → Sheets Automation</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #16161f;
+    --border: #1e1e2e;
+    --accent: #00e5ff;
+    --accent2: #ff6b35;
+    --green: #00ff88;
+    --yellow: #ffd166;
+    --red: #ff6b6b;
+    --text: #e8e8f0;
+    --muted: #6b6b80;
+    --row-hover: #161622;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    padding: 32px 24px 80px;
+    background-image:
+      radial-gradient(ellipse 80% 40% at 50% -10%, rgba(0,229,255,0.07) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 30% at 90% 80%, rgba(255,107,53,0.05) 0%, transparent 60%);
+  }
+
+  .header {
+    max-width: 1100px;
+    margin: 0 auto 32px;
+    display: flex;
+    align-items: flex-end;
+    gap: 16px;
+  }
+
+  .logo-mark {
+    width: 48px; height: 48px;
+    background: var(--accent);
+    clip-path: polygon(0 0,100% 0,100% 70%,70% 100%,0 100%);
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .logo-mark span { color: var(--bg); font-family:'Space Mono',monospace; font-size:18px; font-weight:700; margin-top:-4px; }
+
+  .header-text h1 { font-size:26px; font-weight:800; letter-spacing:-0.5px; line-height:1; }
+  .header-text p { color:var(--muted); font-size:12px; font-family:'Space Mono',monospace; margin-top:4px; }
+
+  .card {
+    max-width: 1100px;
+    margin: 0 auto 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+  }
+
+  .card-title {
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .card-title::after { content:''; flex:1; height:1px; background:var(--border); }
+
+  /* Auth row */
+  .auth-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .auth-box {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 18px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+  }
+
+  .auth-dot { width:10px; height:10px; border-radius:50%; background:var(--muted); flex-shrink:0; }
+  .auth-dot.on { background:var(--green); box-shadow:0 0 8px var(--green); }
+  .auth-dot.warn { background:var(--yellow); box-shadow:0 0 8px var(--yellow); }
+
+  .auth-label { font-size:11px; font-family:'Space Mono',monospace; }
+  .auth-label strong { color:var(--text); display:block; margin-bottom:2px; }
+  .auth-label span { color:var(--muted); font-size:10px; }
+
+  .btn {
+    background: var(--accent);
+    border: none; border-radius: 8px;
+    color: var(--bg);
+    cursor: pointer;
+    font-family: 'Syne', sans-serif;
+    font-size: 13px; font-weight: 800;
+    letter-spacing: 0.5px;
+    padding: 10px 20px;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .btn:hover { background:#33eaff; transform:translateY(-1px); }
+  .btn:active { transform:translateY(0); }
+  .btn:disabled { opacity:0.35; cursor:not-allowed; transform:none; }
+
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    padding: 8px 14px;
+  }
+  .btn-ghost:hover { border-color:var(--accent); color:var(--accent); background:transparent; transform:none; }
+
+  .btn-danger {
+    background: transparent;
+    border: 1px solid rgba(255,107,107,0.3);
+    color: var(--red);
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    padding: 8px 14px;
+  }
+  .btn-danger:hover { background:rgba(255,107,107,0.1); transform:none; }
+
+  /* Sheet config */
+  .sheet-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+    align-items: end;
+    margin-top: 14px;
+  }
+
+  .field-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  label {
+    font-size: 10px;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    display: block;
+    margin-bottom: 6px;
+  }
+
+  input[type="text"], input[type="date"], select {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    padding: 10px 14px;
+    outline: none;
+    transition: border-color 0.2s;
+    width: 100%;
+  }
+  input[type="text"]:focus, input[type="date"]:focus, select:focus { border-color:var(--accent); }
+
+  select {
+    cursor: pointer; appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236b6b80' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 12px center; padding-right: 36px;
+  }
+
+  /* Date range */
+  .date-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  /* Run button bar */
+  .run-bar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+  }
+
+  .btn-run {
+    background: linear-gradient(135deg, var(--accent), #0099bb);
+    border: none; border-radius: 10px;
+    color: var(--bg);
+    cursor: pointer;
+    font-family: 'Syne', sans-serif;
+    font-size: 15px; font-weight: 800;
+    padding: 14px 36px;
+    transition: all 0.2s;
+    letter-spacing: 0.5px;
+  }
+  .btn-run:hover { opacity:0.9; transform:translateY(-1px); }
+  .btn-run:disabled { opacity:0.35; cursor:not-allowed; transform:none; }
+
+  .run-hint { font-size:12px; font-family:'Space Mono',monospace; color:var(--muted); }
+
+  /* Progress log */
+  .log-wrap {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-top: 20px;
+    max-height: 320px;
+    overflow-y: auto;
+    display: none;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    line-height: 1.8;
+  }
+
+  .log-line { display: flex; align-items: flex-start; gap: 10px; padding: 3px 0; border-bottom: 1px solid #0d0d15; }
+  .log-line:last-child { border-bottom: none; }
+  .log-icon { flex-shrink:0; font-size:13px; margin-top:1px; }
+  .log-text { color:var(--muted); }
+  .log-text .url { color:var(--accent); }
+  .log-text .ok { color:var(--green); }
+  .log-text .warn { color:var(--yellow); }
+  .log-text .err { color:var(--red); }
+  .log-text b { color:var(--text); }
+
+  /* Progress bar */
+  .progress-wrap { margin-top:16px; display:none; }
+  .progress-label { display:flex; justify-content:space-between; font-family:'Space Mono',monospace; font-size:11px; color:var(--muted); margin-bottom:8px; }
+  .progress-bar-bg { background:var(--border); border-radius:4px; height:6px; overflow:hidden; }
+  .progress-bar-fill { height:100%; background:linear-gradient(90deg,var(--accent),#0099bb); border-radius:4px; transition:width 0.4s ease; width:0%; }
+
+  /* Summary */
+  .summary-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin-top: 16px;
+    display: none;
+  }
+
+  .stat-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+  }
+  .stat-num { font-family:'Space Mono',monospace; font-size:22px; font-weight:700; color:var(--accent); }
+  .stat-num.green { color:var(--green); }
+  .stat-num.red { color:var(--red); }
+  .stat-num.yellow { color:var(--yellow); }
+  .stat-label { font-size:10px; color:var(--muted); font-family:'Space Mono',monospace; margin-top:4px; letter-spacing:1px; text-transform:uppercase; }
+
+  .error-msg {
+    background: rgba(255,107,107,0.08);
+    border: 1px solid rgba(255,107,107,0.25);
+    border-radius: 8px;
+    color: var(--red);
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    padding: 12px 16px;
+    margin-top: 14px;
+    display: none;
+    line-height: 1.6;
+  }
+
+  .info-msg {
+    background: rgba(0,229,255,0.06);
+    border: 1px solid rgba(0,229,255,0.2);
+    border-radius: 8px;
+    color: var(--accent);
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    padding: 12px 16px;
+    margin-top: 14px;
+    line-height: 1.6;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 28px; right: 28px;
+    background: var(--surface);
+    border: 1px solid var(--green);
+    border-radius: 10px;
+    color: var(--green);
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    padding: 12px 20px;
+    transform: translateY(80px);
+    opacity: 0;
+    transition: all 0.3s cubic-bezier(0.34,1.56,0.64,1);
+    z-index: 1000;
+  }
+  .toast.show { transform:translateY(0); opacity:1; }
+
+  @media (max-width:700px) {
+    .auth-row, .field-row, .date-row, .summary-row { grid-template-columns:1fr; }
+    .sheet-row { grid-template-columns:1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo-mark"><span>G</span></div>
+  <div class="header-text">
+    <h1>GSC → Sheets Automation</h1>
+    <p>// Column B → GSC → Column F "Semantically Relavant Kws" | Tab: PYP</p>
+  </div>
+</div>
+
+<!-- Step 1: Auth -->
+<div class="card">
+  <div class="card-title">Step 1 — Connect Accounts</div>
+  <div class="auth-row">
+    <div class="auth-box">
+      <div class="auth-dot" id="gscDot"></div>
+      <div class="auth-label">
+        <strong id="gscLabel">Google Search Console</strong>
+        <span id="gscSub">Not connected</span>
+      </div>
+      <button class="btn btn-ghost" id="gscBtn" onclick="connectGSC()" style="margin-left:auto">Connect →</button>
+    </div>
+    <div class="auth-box">
+      <div class="auth-dot" id="sheetsDot"></div>
+      <div class="auth-label">
+        <strong id="sheetsLabel">Google Sheets</strong>
+        <span id="sheetsSub">Not connected</span>
+      </div>
+      <button class="btn btn-ghost" id="sheetsBtn" onclick="connectSheets()" style="margin-left:auto">Connect →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Step 2: Sheet Config -->
+<div class="card">
+  <div class="card-title">Step 2 — Connect Your Sheet</div>
+
+  <div class="sheet-row">
+    <div>
+      <label>Google Sheet URL or ID</label>
+      <input type="text" id="sheetId" placeholder="https://docs.google.com/spreadsheets/d/SHEET_ID/edit  or just paste the ID" />
+    </div>
+    <button class="btn btn-ghost" onclick="loadSheet()" id="loadSheetBtn" disabled>Load Sheet →</button>
+  </div>
+
+  <div class="field-row" id="sheetFieldsRow" style="display:none">
+    <div>
+      <label>Sheet / Tab Name</label>
+      <select id="sheetTabPicker" onchange="onTabChange()">
+        <option value="">— select tab —</option>
+      </select>
+    </div>
+    <div>
+      <label>URL Column (has your page URLs)</label>
+      <select id="urlColPicker">
+        <option value="">— select column —</option>
+      </select>
+    </div>
+    <div>
+      <label>Output Column ("Semantically Relavant Kws")</label>
+      <select id="kwColPicker">
+        <option value="">— select column —</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="info-msg" style="margin-top:14px;">
+    📋 <strong>Your sheet config:</strong> Tab = <strong>PYP</strong> &nbsp;|&nbsp; URL column = <strong>B (Pages)</strong> &nbsp;|&nbsp; Output column = <strong>F (Semantically Relavant Kws)</strong><br>
+    Just paste your sheet URL above and click <strong>Load Sheet →</strong> — everything else auto-fills!
+  </div>
+  <div class="error-msg" id="sheetError"></div>
+</div>
+
+<!-- Step 3: GSC + Date Settings -->
+<div class="card">
+  <div class="card-title">Step 3 — GSC Settings & Date Range</div>
+
+  <div>
+    <label>Your GSC Property (Site)</label>
+    <select id="sitePicker">
+      <option value="">— connect GSC first —</option>
+    </select>
+  </div>
+
+  <div class="date-row">
+    <div>
+      <label>Preset Range</label>
+      <select id="presetRange" onchange="applyPreset()">
+        <option value="7">Last 7 days</option>
+        <option value="28" selected>Last 28 days</option>
+        <option value="90">Last 3 months</option>
+        <option value="180">Last 6 months</option>
+        <option value="365">Last 12 months</option>
+      </select>
+    </div>
+    <div>
+      <label>Start Date</label>
+      <input type="date" id="startDate" />
+    </div>
+    <div>
+      <label>End Date</label>
+      <input type="date" id="endDate" />
+    </div>
+  </div>
+
+  <div class="run-bar">
+    <button class="btn-run" id="runBtn" onclick="runAutomation()" disabled>▶ Run Automation</button>
+    <div class="run-hint" id="runHint">Connect both accounts and load your sheet to begin.</div>
+  </div>
+
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-label">
+      <span id="progressText">Processing...</span>
+      <span id="progressPct">0%</span>
+    </div>
+    <div class="progress-bar-bg"><div class="progress-bar-fill" id="progressFill"></div></div>
+  </div>
+
+  <div class="error-msg" id="runError"></div>
+</div>
+
+<!-- Results -->
+<div class="card" id="summaryCard" style="display:none">
+  <div class="card-title">Results</div>
+  <div class="summary-row" id="summaryRow" style="display:grid">
+    <div class="stat-box"><div class="stat-num" id="statTotal">0</div><div class="stat-label">URLs Processed</div></div>
+    <div class="stat-box"><div class="stat-num green" id="statDone">0</div><div class="stat-label">Successfully Filled</div></div>
+    <div class="stat-box"><div class="stat-num yellow" id="statEmpty">0</div><div class="stat-label">Skipped / No Data</div></div>
+    <div class="stat-box"><div class="stat-num red" id="statErr">0</div><div class="stat-label">Errors</div></div>
+  </div>
+  <div class="log-wrap" id="logWrap" style="display:block; margin-top:16px;"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────────
+const CLIENT_ID = '500468049158-kcbehk152frbr6kv61ie3i6blvrvuhqs.apps.googleusercontent.com';
+const GSC_SCOPE  = 'https://www.googleapis.com/auth/webmasters.readonly';
+const SHEETS_SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
+const DRIVE_SCOPE  = 'https://www.googleapis.com/auth/drive.readonly';
+
+let gscToken    = null;
+let sheetsToken = null;
+let sheetMeta   = null; // {id, tabs:[{title,index}], headers:{tabTitle:[colName,...]}}
+let isRunning   = false;
+
+let stats = { total:0, done:0, empty:0, err:0 };
+
+// ── Init Dates ─────────────────────────────────────────────────────────────
+(function() {
+  const end = new Date(); end.setDate(end.getDate()-3);
+  const start = new Date(end); start.setDate(start.getDate()-27);
+  document.getElementById('endDate').value   = fmt(end);
+  document.getElementById('startDate').value = fmt(start);
+  applyPreset();
+})();
+
+function fmt(d){ return d.toISOString().split('T')[0]; }
+
+function applyPreset(){
+  const days = parseInt(document.getElementById('presetRange').value);
+  if(!days) return;
+  const end = new Date(); end.setDate(end.getDate()-3);
+  const start = new Date(end); start.setDate(start.getDate()-(days-1));
+  document.getElementById('endDate').value   = fmt(end);
+  document.getElementById('startDate').value = fmt(start);
+}
+
+['startDate','endDate'].forEach(id => {
+  document.getElementById(id).addEventListener('change', ()=> document.getElementById('presetRange').value='');
+});
+
+// ── OAuth helpers ─────────────────────────────────────────────────────────
+function oauthRedirect(scopes, stateKey){
+  // Save the OTHER token before redirecting so it survives the page reload
+  if(stateKey === 'gsc' && sheetsToken)   sessionStorage.setItem('sheets_token', sheetsToken);
+  if(stateKey === 'sheets' && gscToken)   sessionStorage.setItem('gsc_token', gscToken);
+
+  const url = `https://accounts.google.com/o/oauth2/v2/auth`
+    +`?client_id=${CLIENT_ID}`
+    +`&redirect_uri=${encodeURIComponent(location.origin+location.pathname)}`
+    +`&response_type=token`
+    +`&scope=${encodeURIComponent(scopes)}`
+    +`&prompt=consent`
+    +`&state=${stateKey}`;
+  location.href = url;
+}
+
+// On page load — check for token in hash AND restore saved tokens
+(function checkRedirect(){
+  // Restore any previously saved tokens first
+  const savedGsc    = sessionStorage.getItem('gsc_token');
+  const savedSheets = sessionStorage.getItem('sheets_token');
+
+  if(savedGsc && !gscToken){
+    gscToken = savedGsc;
+    setGSCConnected();
+    fetchGSCSites();
+  }
+  if(savedSheets && !sheetsToken){
+    sheetsToken = savedSheets;
+    setSheetsConnected();
+  }
+
+  if(!location.hash.includes('access_token')) { checkReady(); return; }
+
+  const params = new URLSearchParams(location.hash.slice(1));
+  const token  = params.get('access_token');
+  const state  = params.get('state') || '';
+  history.replaceState({}, document.title, location.pathname);
+  if(!token) return;
+
+  if(state === 'gsc'){
+    gscToken = token;
+    sessionStorage.setItem('gsc_token', token);
+    setGSCConnected();
+    fetchGSCSites();
+  } else if(state === 'sheets'){
+    sheetsToken = token;
+    sessionStorage.setItem('sheets_token', token);
+    setSheetsConnected();
+  }
+  checkReady();
+})();
+
+function connectGSC(){
+  if(gscToken){ disconnectGSC(); return; }
+  oauthRedirect(GSC_SCOPE+' '+DRIVE_SCOPE, 'gsc');
+}
+
+function connectSheets(){
+  if(sheetsToken){ disconnectSheets(); return; }
+  oauthRedirect(SHEETS_SCOPE+' '+DRIVE_SCOPE, 'sheets');
+}
+
+function disconnectGSC(){
+  gscToken = null;
+  sessionStorage.removeItem('gsc_token');
+  document.getElementById('gscDot').className = 'auth-dot';
+  document.getElementById('gscLabel').textContent = 'Google Search Console';
+  document.getElementById('gscSub').textContent = 'Not connected';
+  document.getElementById('gscBtn').textContent = 'Connect →';
+  document.getElementById('sitePicker').innerHTML = '<option value="">— connect GSC first —</option>';
+  checkReady();
+}
+
+function disconnectSheets(){
+  sheetsToken = null;
+  sessionStorage.removeItem('sheets_token');
+  document.getElementById('sheetsDot').className = 'auth-dot';
+  document.getElementById('sheetsLabel').textContent = 'Google Sheets';
+  document.getElementById('sheetsSub').textContent = 'Not connected';
+  document.getElementById('sheetsBtn').textContent = 'Connect →';
+  document.getElementById('loadSheetBtn').disabled = true;
+  checkReady();
+}
+
+function setGSCConnected(){
+  document.getElementById('gscDot').className = 'auth-dot on';
+  document.getElementById('gscLabel').textContent = 'Google Search Console';
+  document.getElementById('gscSub').textContent = 'Connected ✓';
+  document.getElementById('gscBtn').textContent = 'Disconnect';
+}
+
+function setSheetsConnected(){
+  document.getElementById('sheetsDot').className = 'auth-dot on';
+  document.getElementById('sheetsLabel').textContent = 'Google Sheets';
+  document.getElementById('sheetsSub').textContent = 'Connected ✓';
+  document.getElementById('sheetsBtn').textContent = 'Disconnect';
+  document.getElementById('loadSheetBtn').disabled = false;
+}
+
+async function fetchGSCSites(){
+  try {
+    const res  = await apiFetch('https://www.googleapis.com/webmasters/v3/sites', gscToken);
+    const data = await res.json();
+    const picker = document.getElementById('sitePicker');
+    picker.innerHTML = '<option value="">— select your site —</option>';
+    (data.siteEntry||[]).forEach(s=>{
+      const o = document.createElement('option');
+      o.value = s.siteUrl; o.textContent = s.siteUrl;
+      picker.appendChild(o);
+    });
+    document.getElementById('gscSub').textContent = `${(data.siteEntry||[]).length} sites accessible`;
+  } catch(e){
+    document.getElementById('gscSub').textContent = 'Connected (could not list sites)';
+  }
+}
+
+function checkReady(){
+  const ready = gscToken && sheetsToken && sheetMeta
+    && document.getElementById('sitePicker').value
+    && document.getElementById('urlColPicker').value
+    && document.getElementById('kwColPicker').value;
+  document.getElementById('runBtn').disabled = !ready;
+  document.getElementById('runHint').textContent = ready
+    ? 'Ready! Click Run to start writing queries to your sheet.'
+    : 'Connect both accounts, load your sheet, and configure all fields.';
+}
+
+// ── Sheet Loading ──────────────────────────────────────────────────────────
+function extractSheetId(input){
+  input = input.trim();
+  const m = input.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
+  return m ? m[1] : input;
+}
+
+async function loadSheet(){
+  const raw = document.getElementById('sheetId').value.trim();
+  if(!raw){ showSheetError('Please enter a Sheet URL or ID.'); return; }
+  const id = extractSheetId(raw);
+  hideSheetError();
+
+  document.getElementById('loadSheetBtn').textContent = 'Loading...';
+  document.getElementById('loadSheetBtn').disabled = true;
+
+  try {
+    const res  = await apiFetch(`https://sheets.googleapis.com/v4/spreadsheets/${id}?fields=sheets.properties`, sheetsToken);
+    if(!res.ok){ const e=await res.json(); throw new Error(e.error?.message||'Could not load sheet'); }
+    const data = await res.json();
+
+    const tabs = data.sheets.map(s=>s.properties);
+    sheetMeta  = { id, tabs, headers:{} };
+
+    // Populate tab picker
+    const tabPicker = document.getElementById('sheetTabPicker');
+    tabPicker.innerHTML = '<option value="">— select tab —</option>';
+    tabs.forEach(t=>{
+      const o=document.createElement('option'); o.value=t.title; o.textContent=t.title;
+      tabPicker.appendChild(o);
+    });
+
+    document.getElementById('sheetFieldsRow').style.display = 'grid';
+    document.getElementById('loadSheetBtn').textContent = 'Reload ↺';
+    document.getElementById('loadSheetBtn').disabled = false;
+
+    // Auto-select PYP tab if exists, else first tab
+    const pypTab = tabs.find(t => t.title === 'PYP');
+    if(pypTab){ tabPicker.value = pypTab.title; onTabChange(); }
+    else if(tabs.length===1){ tabPicker.value=tabs[0].title; onTabChange(); }
+
+    showToast('Sheet loaded! Select your tab and columns.');
+  } catch(e){
+    showSheetError(e.message);
+    document.getElementById('loadSheetBtn').textContent = 'Load Sheet →';
+    document.getElementById('loadSheetBtn').disabled = false;
+  }
+}
+
+async function onTabChange(){
+  const tab = document.getElementById('sheetTabPicker').value;
+  if(!tab||!sheetMeta) return;
+
+  // Fetch first row to get headers
+  try {
+    const range = encodeURIComponent(`${tab}!1:1`);
+    const res   = await apiFetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetMeta.id}/values/${range}`, sheetsToken);
+    const data  = await res.json();
+    const headers = (data.values||[[]])[0] || [];
+
+    sheetMeta.headers[tab] = headers;
+
+    const urlPicker = document.getElementById('urlColPicker');
+    const kwPicker  = document.getElementById('kwColPicker');
+    urlPicker.innerHTML = '<option value="">— select column —</option>';
+    kwPicker.innerHTML  = '<option value="">— select column —</option>';
+
+    headers.forEach((h,i)=>{
+      const letter = colLetter(i);
+      const label  = `${letter}: ${h}`;
+
+      const o1=document.createElement('option'); o1.value=i; o1.textContent=label; urlPicker.appendChild(o1);
+      const o2=document.createElement('option'); o2.value=i; o2.textContent=label; kwPicker.appendChild(o2);
+
+      // Auto-detect URL column - Column B = index 1
+      if(i === 1 || /url|page|link/i.test(h)) urlPicker.value=i;
+      // Auto-detect KW column - "Semantically Relavant Kws" = Column F = index 5
+      if(i === 5 || /semantically|relavant|relevant|kw|keyword/i.test(h)) kwPicker.value=i;
+    });
+    checkReady();
+  } catch(e){
+    showSheetError('Could not read sheet headers: '+e.message);
+  }
+}
+
+document.getElementById('sitePicker').addEventListener('change', checkReady);
+document.getElementById('urlColPicker').addEventListener('change', checkReady);
+document.getElementById('kwColPicker').addEventListener('change', checkReady);
+
+// ── Main Automation ────────────────────────────────────────────────────────
+async function runAutomation(){
+  if(isRunning) return;
+
+  const siteUrl   = document.getElementById('sitePicker').value;
+  const tab       = document.getElementById('sheetTabPicker').value;
+  const urlColIdx = parseInt(document.getElementById('urlColPicker').value);
+  const kwColIdx  = parseInt(document.getElementById('kwColPicker').value);
+  const startDate = document.getElementById('startDate').value;
+  const endDate   = document.getElementById('endDate').value;
+
+  if(!siteUrl){ showRunError('Please select a GSC site.'); return; }
+  if(!tab){ showRunError('Please select a sheet tab.'); return; }
+  if(isNaN(urlColIdx)||isNaN(kwColIdx)){ showRunError('Please select URL and output columns.'); return; }
+
+  hideRunError();
+  isRunning = true;
+  stats = {total:0, done:0, empty:0, err:0};
+
+  // Show log
+  const logWrap = document.getElementById('logWrap');
+  logWrap.innerHTML = '';
+  document.getElementById('summaryCard').style.display = 'block';
+  document.getElementById('progressWrap').style.display = 'block';
+  document.getElementById('runBtn').disabled = true;
+  document.getElementById('runBtn').textContent = '⏳ Running...';
+
+  try {
+    // 1. Read all rows from sheet
+    addLog('info','🔄','Reading URLs from sheet...');
+    const range   = encodeURIComponent(`${tab}!A2:ZZ`);
+    const res     = await apiFetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetMeta.id}/values/${range}`, sheetsToken);
+    const data    = await res.json();
+    const rows    = data.values || [];
+
+    const urls = rows.map((r,i)=>({ row:i+2, url:(r[urlColIdx]||'').trim(), existingKw:(r[kwColIdx]||'') }))
+                     .filter(r=>r.url && r.url.startsWith('http'));
+
+    if(!urls.length){
+      addLog('warn','⚠️',`No URLs found in column ${colLetter(urlColIdx)}. Make sure URLs start with http.`);
+      finish();
+      return;
+    }
+
+    stats.total = urls.length;
+    addLog('ok','✅',`Found <b>${urls.length} URLs</b> to process`);
+
+    // 2. Process each URL
+    for(let i=0;i<urls.length;i++){
+      const {row, url, existingKw} = urls[i];
+      setProgress(i, urls.length, url);
+
+      // ── SKIP if already filled ──────────────────────────────
+      if(existingKw && existingKw.toString().trim() !== ''){
+        addLog('info','⏭️',`Row ${row}: <span style="color:var(--yellow)">Skipped</span> — already has data`);
+        stats.empty++;
+        updateStats();
+        continue;
+      }
+
+      try {
+        addLog('info','◎',`Row ${row}: <span class="url">${url}</span>`);
+
+        const queries = await fetchGSCQueries(url, siteUrl, startDate, endDate);
+
+        if(!queries.length){
+          addLog('warn','—',`<span class="warn">No data</span> for this URL`);
+          stats.empty++;
+        } else {
+          const kwString = queries.join(', ');
+          await writeToSheet(sheetMeta.id, tab, row, kwColIdx, kwString, sheetsToken);
+          addLog('ok','✓',`<span class="ok">Wrote ${queries.length} queries</span> → row ${row}`);
+          stats.done++;
+        }
+      } catch(e){
+        addLog('err','✕',`<span class="err">Error: ${e.message}</span>`);
+        stats.err++;
+      }
+
+      updateStats();
+      // Small delay to respect API rate limits
+      await sleep(300);
+    }
+
+    setProgress(urls.length, urls.length, 'Done!');
+    addLog('ok','🎉',`<b>All done!</b> ${stats.done} rows filled, ${stats.empty} skipped/empty, ${stats.err} errors.`);
+    showToast(`✅ ${stats.done} rows written to your sheet!`);
+
+  } catch(e){
+    showRunError(e.message);
+    addLog('err','✕',`<span class="err">Fatal error: ${e.message}</span>`);
+  }
+
+  finish();
+}
+
+function finish(){
+  isRunning = false;
+  document.getElementById('runBtn').disabled = false;
+  document.getElementById('runBtn').textContent = '▶ Run Again';
+}
+
+// ── GSC Query Fetch ────────────────────────────────────────────────────────
+async function fetchGSCQueries(pageUrl, siteUrl, startDate, endDate){
+  const body = {
+    startDate, endDate,
+    dimensions: ['query'],
+    dimensionFilterGroups:[{ filters:[{ dimension:'page', operator:'equals', expression:pageUrl }] }],
+    rowLimit: 20,
+    orderBy: [{ fieldName:'impressions', sortOrder:'DESCENDING' }]
+  };
+
+  const encoded = encodeURIComponent(siteUrl);
+  const res = await fetch(`https://searchconsole.googleapis.com/webmasters/v3/sites/${encoded}/searchAnalytics/query`,{
+    method:'POST',
+    headers:{ Authorization:`Bearer ${gscToken}`, 'Content-Type':'application/json' },
+    body: JSON.stringify(body)
+  });
+
+  if(!res.ok){
+    const e = await res.json();
+    throw new Error(e.error?.message || `GSC error ${res.status}`);
+  }
+
+  const data = await res.json();
+  return (data.rows||[]).map(r=>r.keys[0]);
+}
+
+// ── Write to Sheet ─────────────────────────────────────────────────────────
+async function writeToSheet(sheetId, tab, rowNum, colIdx, value, token){
+  const cellRef = `${tab}!${colLetter(colIdx)}${rowNum}`;
+  const encoded = encodeURIComponent(cellRef);
+  const res = await fetch(
+    `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${encoded}?valueInputOption=RAW`,
+    {
+      method:'PUT',
+      headers:{ Authorization:`Bearer ${token}`, 'Content-Type':'application/json' },
+      body: JSON.stringify({ values:[[value]] })
+    }
+  );
+  if(!res.ok){ const e=await res.json(); throw new Error(e.error?.message||'Sheets write error'); }
+}
+
+// ── UI Helpers ─────────────────────────────────────────────────────────────
+function addLog(type, icon, html){
+  const wrap = document.getElementById('logWrap');
+  const div  = document.createElement('div');
+  div.className = 'log-line';
+  div.innerHTML = `<span class="log-icon">${icon}</span><span class="log-text">${html}</span>`;
+  wrap.appendChild(div);
+  wrap.scrollTop = wrap.scrollHeight;
+}
+
+function setProgress(done, total, label){
+  const pct = total ? Math.round((done/total)*100) : 0;
+  document.getElementById('progressFill').style.width = pct+'%';
+  document.getElementById('progressPct').textContent  = pct+'%';
+  document.getElementById('progressText').textContent =
+    done>=total ? 'Complete!' : `Processing ${done+1} of ${total}: ${label.length>50?label.slice(0,50)+'...':label}`;
+}
+
+function updateStats(){
+  document.getElementById('statTotal').textContent = stats.total;
+  document.getElementById('statDone').textContent  = stats.done;
+  document.getElementById('statEmpty').textContent = stats.empty;
+  document.getElementById('statErr').textContent   = stats.err;
+}
+
+function colLetter(idx){
+  let s='', n=idx;
+  do { s=String.fromCharCode(65+(n%26))+s; n=Math.floor(n/26)-1; } while(n>=0);
+  return s;
+}
+
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+function apiFetch(url, token, opts={}){
+  return fetch(url,{ ...opts, headers:{ Authorization:`Bearer ${token}`, ...(opts.headers||{}) } });
+}
+
+function showSheetError(msg){
+  const el=document.getElementById('sheetError'); el.textContent=msg; el.style.display='block';
+}
+function hideSheetError(){ document.getElementById('sheetError').style.display='none'; }
+function showRunError(msg){
+  const el=document.getElementById('runError'); el.textContent=msg; el.style.display='block';
+}
+function hideRunError(){ document.getElementById('runError').style.display='none'; }
+
+function showToast(msg){
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),3500);
+}
+</script>
+</body>
+</html>
